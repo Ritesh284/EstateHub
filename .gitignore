@@ -32,3 +32,6 @@ Thumbs.db
 # Editor / IDE
 .vscode/
 .idea/
+
+# Code0 local workspace
+.code0/
