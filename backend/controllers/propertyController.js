@@ -33,10 +33,62 @@ const cleanupTempUploads = (files = []) => {
   });
 };
 
+const createValidationError = (message) => {
+  const error = new Error(message);
+  error.statusCode = 400;
+  return error;
+};
+
+const assertObjectBody = (body) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw createValidationError('Request body must be a JSON object or form data.');
+  }
+};
+
+const assertQueryStrings = (query, fields) => {
+  fields.forEach((field) => {
+    if (query[field] !== undefined && typeof query[field] !== 'string') {
+      throw createValidationError(`Query parameter "${field}" must be a single string value.`);
+    }
+  });
+};
+
+const getRequiredText = (value, field, minLength, maxLength) => {
+  if (typeof value !== 'string') {
+    throw createValidationError(`${field} must be text.`);
+  }
+
+  const trimmed = value.trim();
+  if (trimmed.length < minLength) {
+    throw createValidationError(`${field} must be at least ${minLength} characters.`);
+  }
+  if (trimmed.length > maxLength) {
+    throw createValidationError(`${field} cannot exceed ${maxLength} characters.`);
+  }
+  return trimmed;
+};
+
 // @desc    Get approved properties with search, filters, sorting, pagination
 // @route   GET /api/properties
 // @access  Public
 const getProperties = async (req, res) => {
+  assertQueryStrings(req.query, [
+    'search',
+    'location',
+    'listingType',
+    'propertyType',
+    'minPrice',
+    'maxPrice',
+    'bedrooms',
+    'bathrooms',
+    'minArea',
+    'maxArea',
+    'featured',
+    'sort',
+    'page',
+    'limit',
+  ]);
+
   const {
     search,
     location,
@@ -146,19 +198,25 @@ const getProperties = async (req, res) => {
 // @access  Private (owner, admin)
 const getMyProperties = async (req, res) => {
   const { status } = req.query;
-  const filter = { owner: req.user._id };
+  assertQueryStrings(req.query, ['status']);
+  const isAdmin = req.user.role === 'admin';
+  const filter = isAdmin ? {} : { owner: req.user._id };
 
-  if (status && ['pending', 'approved', 'rejected'].includes(status.toLowerCase())) {
-    filter.status = status.toLowerCase();
+  if (status) {
+    const normalizedStatus = status.toLowerCase();
+    if (!['pending', 'approved', 'rejected'].includes(normalizedStatus)) {
+      throw createValidationError('Status must be pending, approved, or rejected.');
+    }
+    filter.status = normalizedStatus;
   }
 
   const [properties, statsRows, inquiryCount] = await Promise.all([
     Property.find(filter).sort({ createdAt: -1 }),
     Property.aggregate([
-      { $match: { owner: req.user._id } },
+      { $match: filter },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
-    Inquiry.countDocuments({ owner: req.user._id }),
+    Inquiry.countDocuments(isAdmin ? {} : { owner: req.user._id }),
   ]);
 
   const counts = { total: 0, approved: 0, pending: 0, rejected: 0 };
@@ -232,6 +290,8 @@ const createProperty = async (req, res) => {
   const uploadedFiles = req.files || [];
 
   try {
+    assertObjectBody(req.body);
+
     const {
       title,
       description,
@@ -246,23 +306,24 @@ const createProperty = async (req, res) => {
       amenities,
     } = req.body;
 
-    if (!title || title.trim().length < 5) {
-      res.status(400);
-      throw new Error('Property title must be at least 5 characters.');
-    }
+    const normalizedTitle = getRequiredText(title, 'Property title', 5, 120);
+    const normalizedDescription = getRequiredText(description, 'Property description', 20, 3000);
+    const normalizedLocation = getRequiredText(location, 'Location', 1, 120);
+    const normalizedAddress = getRequiredText(address, 'Address', 1, 250);
 
-    if (!description || description.trim().length < 20) {
-      res.status(400);
-      throw new Error('Property description must be at least 20 characters.');
+    if (typeof propertyType !== 'string') {
+      throw createValidationError('Property type must be text.');
     }
-
-    const normalizedPropertyType = String(propertyType || '').toLowerCase().trim();
+    const normalizedPropertyType = propertyType.toLowerCase().trim();
     if (!ALLOWED_PROPERTY_TYPES.includes(normalizedPropertyType)) {
       res.status(400);
       throw new Error(`Invalid property type. Allowed: ${ALLOWED_PROPERTY_TYPES.join(', ')}.`);
     }
 
-    const normalizedListingType = String(listingType || '').toLowerCase().trim();
+    if (typeof listingType !== 'string') {
+      throw createValidationError('Listing type must be text.');
+    }
+    const normalizedListingType = listingType.toLowerCase().trim();
     if (!ALLOWED_LISTING_TYPES.includes(normalizedListingType)) {
       res.status(400);
       throw new Error('Listing type must be "buy" or "rent".');
@@ -285,22 +346,17 @@ const createProperty = async (req, res) => {
       res.status(400);
       throw new Error('Please provide a valid positive area in sq ft.');
     }
-    if (!location || !location.trim() || !address || !address.trim()) {
-      res.status(400);
-      throw new Error('Both location and full address are required.');
-    }
-
     const uploadedImagePaths = uploadedFiles.map((file) => `/uploads/${file.filename}`);
 
     // Owners cannot self-approve or force featured status.
     const property = await Property.create({
-      title: title.trim(),
-      description: description.trim(),
+      title: normalizedTitle,
+      description: normalizedDescription,
       propertyType: normalizedPropertyType,
       listingType: normalizedListingType,
       price: numericPrice,
-      location: location.trim(),
-      address: address.trim(),
+      location: normalizedLocation,
+      address: normalizedAddress,
       bedrooms: numericBeds,
       bathrooms: numericBaths,
       area: numericArea,
@@ -329,6 +385,8 @@ const updateProperty = async (req, res) => {
   const uploadedFiles = req.files || [];
 
   try {
+    assertObjectBody(req.body);
+
     const { id } = req.params;
     if (!isValidObjectId(id)) {
       res.status(400);
@@ -364,23 +422,18 @@ const updateProperty = async (req, res) => {
     } = req.body;
 
     if (title !== undefined) {
-      if (String(title).trim().length < 5) {
-        res.status(400);
-        throw new Error('Property title must be at least 5 characters.');
-      }
-      property.title = String(title).trim();
+      property.title = getRequiredText(title, 'Property title', 5, 120);
     }
 
     if (description !== undefined) {
-      if (String(description).trim().length < 20) {
-        res.status(400);
-        throw new Error('Property description must be at least 20 characters.');
-      }
-      property.description = String(description).trim();
+      property.description = getRequiredText(description, 'Property description', 20, 3000);
     }
 
     if (propertyType !== undefined) {
-      const normalized = String(propertyType).toLowerCase().trim();
+      if (typeof propertyType !== 'string') {
+        throw createValidationError('Property type must be text.');
+      }
+      const normalized = propertyType.toLowerCase().trim();
       if (!ALLOWED_PROPERTY_TYPES.includes(normalized)) {
         res.status(400);
         throw new Error('Invalid property type.');
@@ -389,7 +442,10 @@ const updateProperty = async (req, res) => {
     }
 
     if (listingType !== undefined) {
-      const normalized = String(listingType).toLowerCase().trim();
+      if (typeof listingType !== 'string') {
+        throw createValidationError('Listing type must be text.');
+      }
+      const normalized = listingType.toLowerCase().trim();
       if (!ALLOWED_LISTING_TYPES.includes(normalized)) {
         res.status(400);
         throw new Error('Listing type must be "buy" or "rent".');
@@ -407,19 +463,11 @@ const updateProperty = async (req, res) => {
     }
 
     if (location !== undefined) {
-      if (!String(location).trim()) {
-        res.status(400);
-        throw new Error('Location cannot be empty.');
-      }
-      property.location = String(location).trim();
+      property.location = getRequiredText(location, 'Location', 1, 120);
     }
 
     if (address !== undefined) {
-      if (!String(address).trim()) {
-        res.status(400);
-        throw new Error('Address cannot be empty.');
-      }
-      property.address = String(address).trim();
+      property.address = getRequiredText(address, 'Address', 1, 250);
     }
 
     if (bedrooms !== undefined) {
@@ -456,15 +504,19 @@ const updateProperty = async (req, res) => {
     // Handle retained existing images + newly uploaded images
     let retainedImages = property.images;
     if (existingImages !== undefined) {
-      try {
-        const parsed = typeof existingImages === 'string' ? JSON.parse(existingImages) : existingImages;
-        if (Array.isArray(parsed)) {
-          const allowedSet = new Set(property.images);
-          retainedImages = parsed.filter((img) => allowedSet.has(img));
+      let parsed = existingImages;
+      if (typeof existingImages === 'string') {
+        try {
+          parsed = JSON.parse(existingImages);
+        } catch {
+          throw createValidationError('Existing images must be a valid JSON array.');
         }
-      } catch {
-        // Keep current images if malformed
       }
+      if (!Array.isArray(parsed) || parsed.some((img) => typeof img !== 'string')) {
+        throw createValidationError('Existing images must be a list of image paths.');
+      }
+      const allowedSet = new Set(property.images);
+      retainedImages = parsed.filter((img) => allowedSet.has(img));
     }
 
     const removedImages = property.images.filter((img) => !retainedImages.includes(img));

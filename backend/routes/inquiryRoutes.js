@@ -18,7 +18,7 @@ const router = express.Router();
 
 router.use(protect);
 
-router.post('/', inquiryLimiter, createInquiry);
+router.post('/', authorize('customer'), inquiryLimiter, createInquiry);
 router.get('/my', getMyInquiries);
 router.get('/received', authorize('owner', 'admin'), getReceivedInquiries);
 router.put('/:id/status', authorize('owner', 'admin'), updateInquiryStatus);

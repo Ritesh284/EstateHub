@@ -9,8 +9,18 @@ const notFound = (req, res, next) => {
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, _req, res, _next) => {
   let statusCode =
-    err.statusCode || (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
+    err.statusCode ||
+    err.status ||
+    (res.statusCode && res.statusCode !== 200 ? res.statusCode : 500);
   let message = err.message || 'Internal Server Error';
+
+  if (err.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Request body contains invalid JSON.';
+  } else if (err.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request body is too large.';
+  }
 
   // Mongoose invalid ObjectId
   if (err.name === 'CastError') {
