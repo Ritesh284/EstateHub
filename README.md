@@ -120,6 +120,13 @@ EstateHub/
 │   ├── Activity4_Bug_Identification/
 │   └── Activity-5_Manual-API-Testing/
 │
+├── Project_Screenshot/
+│   ├── HomePage_01.png
+│   ├── PropertiesPage_02.png
+│   ├── Propertie_Detail_03.png
+│   ├── Owner_Dashboard_04.png
+│   └── AdminDashboard_05.png
+│
 ├── .gitignore
 └── README.md
 ```
@@ -278,6 +285,7 @@ Testing was performed at different stages to understand the application, identif
 ### Activity 1 — Project Architecture Analysis
 
 **Tasks performed:**
+
 - Analyzed the actual MERN project architecture.
 - Reviewed frontend and backend folder structures.
 - Identified MongoDB models, API routes, controllers, and middleware.
@@ -291,6 +299,7 @@ Testing was performed at different stages to understand the application, identif
 ### Activity 2 — Backend REST API Analysis
 
 **Tasks performed:**
+
 - Reviewed Authentication, Property, Favourite, Inquiry, and Admin APIs.
 - Examined HTTP methods, endpoints, authentication, and authorization.
 - Identified validation and security issues.
@@ -304,6 +313,7 @@ Testing was performed at different stages to understand the application, identif
 ### Activity 3 — Input Validation and Error Handling
 
 **Tasks performed:**
+
 - Reviewed frontend forms and backend validation.
 - Identified weak input validation and error-handling issues.
 - Examined malformed request data and repeated query parameters.
@@ -425,7 +435,33 @@ The development process focused on understanding the implemented changes and ver
 
 ---
 
-## 8. Screenshots and Development Evidence
+## 8. Project Screenshots
+
+The following screenshots show the actual EstateHub application interface.
+
+### 1. Home Page
+
+![EstateHub Home Page](Project_Screenshot/HomePage_01.png)
+
+### 2. Properties Page
+
+![EstateHub Properties Page](Project_Screenshot/PropertiesPage_02.png)
+
+### 3. Property Details Page
+
+![EstateHub Property Details](Project_Screenshot/Propertie_Detail_03.png)
+
+### 4. Owner Dashboard
+
+![EstateHub Owner Dashboard](Project_Screenshot/Owner_Dashboard_04.png)
+
+### 5. Admin Dashboard
+
+![EstateHub Admin Dashboard](Project_Screenshot/AdminDashboard_05.png)
+
+---
+
+## 9. Code0 Development Evidence
 
 Screenshots from the Code0 development activities are available in the repository.
 
@@ -437,20 +473,18 @@ Screenshots from the Code0 development activities are available in the repositor
 | Activity 4 — Bug Fixing | `Codezero/Activity4_Bug_Identification/` |
 | Activity 5 — Manual API Testing | `Codezero/Activity-5_Manual-API-Testing/` |
 
-Screenshots of the running frontend can also be added here when available.
-
 ---
 
-## 9. Known Limitations
+## 10. Known Limitations
 
 - Property images are stored locally in `backend/uploads/`. Cloudinary or S3 integration is needed for suitable cloud deployments.
 - Email notifications for inquiries and listing approvals are not integrated.
 - Password reset through email is not included.
-- Successful data-changing API operations require additional end-to-end testing using a separate test database.
+- Successful data-changing API operations require additional end-to-end testing.
 
 ---
 
-## 10. Security Notes
+## 11. Security Notes
 
 - Passwords are hashed using bcryptjs.
 - Password fields are excluded from database queries by default.
@@ -462,7 +496,7 @@ Screenshots of the running frontend can also be added here when available.
 
 ---
 
-## 11. Future Improvements
+## 12. Future Improvements
 
 - Cloudinary or Amazon S3 image storage.
 - Email notifications.
@@ -472,7 +506,7 @@ Screenshots of the running frontend can also be added here when available.
 
 ---
 
-## 12. GitHub Repository
+## 13. GitHub Repository
 
 **Repository:** https://github.com/Ritesh284/EstateHub
 
